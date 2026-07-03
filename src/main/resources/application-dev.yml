@@ -1,0 +1,49 @@
+# ==============================================================
+# application-dev.yml - Cấu hình cho môi trường Development
+# ==============================================================
+# File này CHỈ được load khi chạy với profile "dev":
+#   ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+#
+# Các config ở đây sẽ GHI ĐÈ config cùng key trong application.yml.
+# Ví dụ: spring.jpa.show-sql ở đây = true sẽ ghi đè = false trong application.yml.
+#
+# Tại sao cần tách profile?
+# → Dev: muốn thấy SQL, tự tạo bảng, log nhiều → debug dễ hơn.
+# → Production: tắt hết → bảo mật, performance tốt hơn.
+# ==============================================================
+
+spring:
+  jpa:
+    hibernate:
+      # Dev: tự tạo/cập nhật bảng từ Entity class
+      # KHÔNG BAO GIỜ dùng "update" trên production!
+      ddl-auto: update
+    # Hiện câu SQL mà Hibernate generate ra console
+    show-sql: true
+    # Chạy data.sql SAU KHI Hibernate đã tạo/cập nhật bảng xong
+    defer-datasource-initialization: true
+
+  thymeleaf:
+    # Tắt cache HTML → sửa file .html thấy thay đổi ngay (không cần restart)
+    cache: false
+
+  # Cho phép chạy data.sql khi khởi động (seed data)
+  sql:
+    init:
+      mode: always
+
+# ==============================================================
+# LOGGING - Cấu hình log level
+# ==============================================================
+# Log levels (từ ít → nhiều): ERROR → WARN → INFO → DEBUG → TRACE
+# Ở dev, bật DEBUG để thấy nhiều thông tin hơn.
+logging:
+  level:
+    # Log của code mình viết
+    com.cvmatch: DEBUG
+    # Log của Spring Security (debug login/auth issues)
+    org.springframework.security: DEBUG
+    # Hiện câu SQL
+    org.hibernate.SQL: DEBUG
+    # Hiện giá trị tham số trong SQL (?, ?)
+    org.hibernate.type.descriptor.sql.BasicBinder: TRACE

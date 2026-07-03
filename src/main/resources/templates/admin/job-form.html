@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/header :: header-css}"></th:block>
+    <title>Thông tin JD - CV Match</title>
+</head>
+<body>
+    <script>checkAuthentication('ADMIN');</script>
+
+    <div class="app-container">
+        <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+
+        <main class="main-content">
+            <div class="page-header">
+                <div>
+                    <h1 class="page-title" id="formPageTitle">Tạo Job Description (JD) Mới</h1>
+                    <p class="page-desc" id="formPageDesc">Cung cấp mô tả và yêu cầu chi tiết để mô hình AI so khớp CV chính xác nhất</p>
+                </div>
+                <a th:href="@{/admin/jobs}" class="btn btn-secondary">
+                    <i class="fa-solid fa-arrow-left-long"></i>
+                    <span>Quay lại</span>
+                </a>
+            </div>
+
+            <div class="glass-card" style="max-width: 800px;">
+                <form id="jobForm">
+                    <!-- Tiêu đề công việc -->
+                    <div class="form-group">
+                        <label for="title" class="form-label">Tiêu đề vị trí tuyển dụng <span style="color: var(--color-danger);">*</span></label>
+                        <input type="text" id="title" class="form-control" placeholder="Ví dụ: Java Backend Engineer (Spring Boot)" required>
+                    </div>
+
+                    <!-- Mô tả công việc (JD) -->
+                    <div class="form-group">
+                        <label for="description" class="form-label">Mô tả công việc <span style="color: var(--color-danger);">*</span></label>
+                        <textarea id="description" class="form-control" placeholder="Mô tả các nhiệm vụ chính của ứng viên..." required></textarea>
+                    </div>
+
+                    <!-- Yêu cầu công việc (Requirements) -->
+                    <div class="form-group">
+                        <label for="requirements" class="form-label">Yêu cầu công việc <span style="color: var(--color-danger);">*</span></label>
+                        <textarea id="requirements" class="form-control" placeholder="Yêu cầu về số năm kinh nghiệm, ngôn ngữ lập trình, kiến thức chuyên môn..." required></textarea>
+                    </div>
+
+                    <div style="margin-top: 2rem; display: flex; gap: 1rem;">
+                        <button type="submit" class="btn btn-primary" style="flex: 1;">
+                            <span id="submitBtnText">Tạo tin tuyển dụng</span>
+                            <i class="fa-solid fa-floppy-disk"></i>
+                        </button>
+                        <a th:href="@{/admin/jobs}" class="btn btn-secondary" style="flex: 1; text-align: center; display: inline-flex; align-items: center; justify-content: center;">Hủy bỏ</a>
+                    </div>
+                </form>
+            </div>
+
+            <div th:replace="~{fragments/footer :: footer}"></div>
+        </main>
+    </div>
+
+    <script>
+        const jobForm = document.getElementById('jobForm');
+        const formPageTitle = document.getElementById('formPageTitle');
+        const formPageDesc = document.getElementById('formPageDesc');
+        const submitBtnText = document.getElementById('submitBtnText');
+
+        const titleInput = document.getElementById('title');
+        const descriptionInput = document.getElementById('description');
+        const requirementsInput = document.getElementById('requirements');
+
+        // Phân tích query param để biết là Tạo hay Sửa
+        const urlParams = new URLSearchParams(window.location.search);
+        const jobId = urlParams.get('id');
+
+        // Nếu có jobId trên URL -> Đây là chế độ CHỈNH SỬA
+        if (jobId) {
+            formPageTitle.innerText = "Chỉnh Sửa Tin Tuyển Dụng";
+            formPageDesc.innerText = "Cập nhật lại các yêu cầu chi tiết để tinh chỉnh kết quả so khớp CV";
+            submitBtnText.innerText = "Lưu thay đổi";
+            
+            loadJobDetail(jobId);
+        }
+
+        // 1. Tải thông tin chi tiết của Job để sửa
+        async function loadJobDetail(id) {
+            try {
+                const response = await fetch(`/api/jobs/${id}`, {
+                    headers: getAuthHeaders()
+                });
+                const result = await response.json();
+
+                if (response.ok && result.success) {
+                    const job = result.data;
+                    titleInput.value = job.title;
+                    descriptionInput.value = job.description;
+                    requirementsInput.value = job.requirements;
+                } else {
+                    showToast('Lỗi tải chi tiết JD: ' + result.message, 'error');
+                }
+            } catch (error) {
+                console.error(error);
+                showToast('Không kết nối được backend để tải chi tiết JD!', 'error');
+            }
+        }
+
+        // 2. Submit Form (POST nếu tạo mới, PUT nếu sửa)
+        jobForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const title = titleInput.value.trim();
+            const description = descriptionInput.value.trim();
+            const requirements = requirementsInput.value.trim();
+
+            const requestBody = { title, description, requirements };
+
+            const url = jobId ? `/api/jobs/${jobId}` : '/api/jobs';
+            const method = jobId ? 'PUT' : 'POST';
+
+            try {
+                const response = await fetch(url, {
+                    method: method,
+                    headers: getAuthHeaders({
+                        'Content-Type': 'application/json'
+                    }),
+                    body: JSON.stringify(requestBody)
+                });
+
+                const result = await response.json();
+
+                if (response.ok && result.success) {
+                    showToast(jobId ? 'Cập nhật tin tuyển dụng thành công!' : 'Tạo mới tin tuyển dụng thành công!', 'success');
+                    setTimeout(() => {
+                        window.location.href = '/admin/jobs';
+                    }, 1200);
+                } else {
+                    showToast(result.message || 'Lỗi lưu thông tin!', 'error');
+                }
+            } catch (error) {
+                console.error(error);
+                showToast('Lỗi hệ thống khi lưu thông tin JD!', 'error');
+            }
+        });
+    </script>
+</body>
+</html>

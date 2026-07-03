@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <!-- Include header CSS fragment -->
+    <th:block th:replace="~{fragments/header :: header-css}"></th:block>
+    <title>Đăng nhập - CV Match</title>
+</head>
+<body>
+    <div class="auth-wrapper">
+        <div class="glass-card auth-card">
+            <div class="auth-header">
+                <div class="logo-icon" style="margin: 0 auto 1rem auto;"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
+                <h1 class="auth-title">Chào mừng trở lại</h1>
+                <p class="auth-subtitle">Đăng nhập hệ thống lọc CV thông minh</p>
+            </div>
+
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="email" class="form-label">Email</label>
+                    <input type="email" id="email" class="form-control" placeholder="nhanvien@congty.com" required>
+                </div>
+                <div class="form-group">
+                    <label for="password" class="form-label">Mật khẩu</label>
+                    <input type="password" id="password" class="form-control" placeholder="••••••••" required>
+                </div>
+
+                <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">
+                    <span>Đăng nhập</span>
+                    <i class="fa-solid fa-right-to-bracket"></i>
+                </button>
+            </form>
+
+            <div style="margin-top: 1.5rem; text-align: center; font-size: 0.9rem; color: var(--text-secondary);">
+                <span>Chưa có tài khoản? </span>
+                <a th:href="@{/register}">Đăng ký ứng viên</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Nếu đã có token và chưa hết hạn, tự động redirect đi tiếp
+        const token = localStorage.getItem('jwt_token');
+        const role = localStorage.getItem('user_role');
+        if (token) {
+            if (role === 'ADMIN') {
+                window.location.href = '/admin/dashboard';
+            } else {
+                window.location.href = '/user/upload';
+            }
+        }
+
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+
+            try {
+                const response = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ email, password })
+                });
+
+                const result = await response.json();
+
+                if (response.ok && result.success) {
+                    // Lưu JWT và thông tin user vào localStorage
+                    saveAuthSession(result.data);
+                    
+                    showToast('Đăng nhập thành công!', 'success');
+                    
+                    // Chuyển hướng theo role
+                    setTimeout(() => {
+                        if (result.data.role === 'ADMIN') {
+                            window.location.href = '/admin/dashboard';
+                        } else {
+                            window.location.href = '/user/upload';
+                        }
+                    }, 1000);
+                } else {
+                    showToast(result.message || 'Sai tài khoản hoặc mật khẩu!', 'error');
+                }
+            } catch (error) {
+                console.error('Lỗi login API:', error);
+                showToast('Không thể kết nối đến máy chủ backend!', 'error');
+            }
+        });
+    </script>
+</body>
+</html>

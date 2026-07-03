@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/header :: header-css}"></th:block>
+    <title>Nộp CV - CV Match</title>
+    <style>
+        .upload-zone {
+            border: 2px dashed rgba(255, 255, 255, 0.15);
+            border-radius: var(--radius-md);
+            padding: 3rem 2rem;
+            text-align: center;
+            background: rgba(255, 255, 255, 0.01);
+            cursor: pointer;
+            transition: var(--transition);
+            margin-bottom: 2rem;
+        }
+        
+        .upload-zone:hover, .upload-zone.dragover {
+            border-color: var(--color-primary);
+            background: rgba(99, 102, 241, 0.05);
+        }
+        
+        .upload-icon {
+            font-size: 3rem;
+            color: var(--color-primary);
+            margin-bottom: 1rem;
+        }
+        
+        .file-info {
+            display: none;
+            margin-top: 1rem;
+            padding: 0.75rem 1rem;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        /* Loading spinner */
+        .spinner {
+            display: none;
+            width: 40px;
+            height: 40px;
+            border: 4px solid rgba(255,255,255,0.1);
+            border-left-color: var(--color-primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 2rem auto;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <!-- Kiểm tra Auth ở client-side -->
+    <script>checkAuthentication('USER');</script>
+
+    <div class="app-container">
+        <!-- Sidebar fragment -->
+        <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="page-header">
+                <div>
+                    <h1 class="page-title">Nộp CV Ứng Tuyển</h1>
+                    <p class="page-desc">Tải lên file CV định dạng PDF để nộp hồ sơ ứng tuyển trực tuyến</p>
+                </div>
+            </div>
+
+            <div class="glass-card" style="max-width: 800px;">
+                <form id="uploadForm">
+                    <!-- Dropdown chọn vị trí công việc -->
+                    <div class="form-group">
+                        <label for="jobSelect" class="form-label">Chọn Vị Trí Ứng Tuyển <span style="color: var(--color-danger);">*</span></label>
+                        <select id="jobSelect" class="form-control" required>
+                            <option value="">-- Đang tải danh sách công việc... --</option>
+                        </select>
+                    </div>
+
+                    <!-- Khu vực upload file kéo thả -->
+                    <label class="form-label">Tải lên file CV (Định dạng PDF, tối đa 5MB) <span style="color: var(--color-danger);">*</span></label>
+                    <div class="upload-zone" id="uploadZone">
+                        <div class="upload-icon">
+                            <i class="fa-solid fa-cloud-arrow-up"></i>
+                        </div>
+                        <h3>Kéo thả file PDF vào đây hoặc click để chọn</h3>
+                        <p style="color: var(--text-muted); margin-top: 0.5rem; font-size: 0.9rem;">Chỉ chấp nhận file PDF</p>
+                        <input type="file" id="fileInput" accept=".pdf" style="display: none;" required>
+                    </div>
+
+                    <!-- Hiển thị file đã chọn -->
+                    <div class="file-info" id="fileInfo">
+                        <div style="display: flex; align-items: center; gap: 0.75rem;">
+                            <i class="fa-solid fa-file-pdf" style="color: var(--color-danger); font-size: 1.5rem;"></i>
+                            <div>
+                                <div id="fileName" style="font-weight: 500;">filename.pdf</div>
+                                <div id="fileSize" style="font-size: 0.8rem; color: var(--text-secondary);">0 KB</div>
+                            </div>
+                        </div>
+                        <button type="button" id="removeFileBtn" class="btn btn-secondary" style="padding: 0.4rem 0.6rem;">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+
+                    <!-- Nút submit và loading -->
+                    <div id="actionArea" style="margin-top: 2rem;">
+                        <button type="submit" class="btn btn-primary" style="width: 100%;">
+                            <span>Nộp hồ sơ ứng tuyển</span>
+                            <i class="fa-solid fa-paper-plane"></i>
+                        </button>
+                    </div>
+
+                    <div id="loadingArea" style="text-align: center; display: none;">
+                        <div class="spinner" id="spinner"></div>
+                        <h3 style="color: var(--color-secondary);">Đang nộp hồ sơ của bạn lên hệ thống...</h3>
+                        <p style="color: var(--text-secondary); margin-top: 0.5rem;">Vui lòng không đóng trình duyệt. Quá trình này mất khoảng vài giây.</p>
+                    </div>
+                </form>
+            </div>
+            
+            <div th:replace="~{fragments/footer :: footer}"></div>
+        </main>
+    </div>
+
+    <script>
+        const jobSelect = document.getElementById('jobSelect');
+        const uploadZone = document.getElementById('uploadZone');
+        const fileInput = document.getElementById('fileInput');
+        const fileInfo = document.getElementById('fileInfo');
+        const fileName = document.getElementById('fileName');
+        const fileSize = document.getElementById('fileSize');
+        const removeFileBtn = document.getElementById('removeFileBtn');
+        const uploadForm = document.getElementById('uploadForm');
+        const actionArea = document.getElementById('actionArea');
+        const loadingArea = document.getElementById('loadingArea');
+        const spinner = document.getElementById('spinner');
+
+        let selectedFile = null;
+
+        // 1. Tải danh sách các Job đang ACTIVE từ REST API
+        async function loadActiveJobs() {
+            try {
+                const response = await fetch('/api/jobs/active', {
+                    headers: getAuthHeaders()
+                });
+                const result = await response.json();
+                
+                if (response.ok && result.success) {
+                    jobSelect.innerHTML = '<option value="">-- Chọn công việc ứng tuyển --</option>';
+                    if (result.data.length === 0) {
+                        jobSelect.innerHTML = '<option value="">Hiện tại chưa có công việc nào tuyển dụng.</option>';
+                        return;
+                    }
+                    result.data.forEach(job => {
+                        const option = document.createElement('option');
+                        option.value = job.id;
+                        option.innerText = job.title;
+                        jobSelect.appendChild(option);
+                    });
+                } else {
+                    showToast('Lỗi tải danh sách công việc: ' + result.message, 'error');
+                }
+            } catch (error) {
+                console.error(error);
+                showToast('Không kết nối được backend để tải danh sách công việc!', 'error');
+            }
+        }
+
+        loadActiveJobs();
+
+        // 2. Xử lý Drag & Drop File
+        uploadZone.addEventListener('click', () => fileInput.click());
+
+        uploadZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadZone.classList.add('dragover');
+        });
+
+        uploadZone.addEventListener('dragleave', () => {
+            uploadZone.classList.remove('dragover');
+        });
+
+        uploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadZone.classList.remove('dragover');
+            if (e.dataTransfer.files.length > 0) {
+                handleFileSelect(e.dataTransfer.files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFileSelect(e.target.files[0]);
+            }
+        });
+
+        function handleFileSelect(file) {
+            // Kiểm tra định dạng PDF
+            if (file.type !== 'application/pdf' && !file.name.endsWith('.pdf')) {
+                showToast('Chỉ chấp nhận định dạng file PDF!', 'error');
+                return;
+            }
+
+            // Kiểm tra kích thước (5MB)
+            if (file.size > 5 * 1024 * 1024) {
+                showToast('Dung lượng file tối đa là 5MB!', 'error');
+                return;
+            }
+
+            selectedFile = file;
+            fileName.innerText = file.name;
+            fileSize.innerText = (file.size / 1024).toFixed(1) + ' KB';
+            
+            uploadZone.style.display = 'none';
+            fileInfo.style.display = 'flex';
+        }
+
+        removeFileBtn.addEventListener('click', () => {
+            selectedFile = null;
+            fileInput.value = '';
+            fileInfo.style.display = 'none';
+            uploadZone.style.display = 'block';
+        });
+
+        // 3. Submit Form để Upload + gọi AI
+        uploadForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            if (!jobSelect.value) {
+                showToast('Vui lòng chọn vị trí công việc!', 'error');
+                return;
+            }
+
+            if (!selectedFile) {
+                showToast('Vui lòng chọn file CV PDF!', 'error');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+            formData.append('jobId', jobSelect.value);
+
+            // Hiện loading, ẩn nút submit
+            actionArea.style.display = 'none';
+            loadingArea.style.display = 'block';
+            spinner.style.display = 'block';
+
+            try {
+                const response = await fetch('/api/cv/upload', {
+                    method: 'POST',
+                    headers: getAuthHeaders(), // Thêm token JWT vào header
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (response.ok && result.success) {
+                    showToast('Nộp CV thành công! Đang chuyển hướng đến Lịch sử...', 'success');
+                    setTimeout(() => {
+                        window.location.href = '/user/results';
+                    }, 1000);
+                } else {
+                    showToast(result.message || 'Lỗi nộp CV!', 'error');
+                    actionArea.style.display = 'block';
+                    loadingArea.style.display = 'none';
+                }
+            } catch (error) {
+                console.error(error);
+                showToast('Lỗi hệ thống khi gửi dữ liệu CV!', 'error');
+                actionArea.style.display = 'block';
+                loadingArea.style.display = 'none';
+            }
+        });
+    </script>
+</body>
+</html>

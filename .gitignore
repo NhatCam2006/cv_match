@@ -1,0 +1,35 @@
+# ==============================================================
+# .gitignore - Những file/thư mục Git sẽ KHÔNG track
+# ==============================================================
+
+# === Build output ===
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# === IDE files ===
+.idea/
+*.iml
+.vscode/
+*.swp
+*.swo
+
+# === OS files ===
+.DS_Store
+Thumbs.db
+
+# === Spring Boot ===
+*.log
+logs/
+
+# === Upload directory (chứa CV file, không commit lên Git) ===
+uploads/
+
+# === Environment files (chứa secret, API key) ===
+.env
+*.env
+
+# === Python AI Service ===
+ai-service/__pycache__/
+ai-service/.venv/
+ai-service/venv/
+ai-service/*.pyc

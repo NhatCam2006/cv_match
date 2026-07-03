@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/header :: header-css}"></th:block>
+    <title>Lịch sử ứng tuyển - CV Match</title>
+    <style>
+        .history-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+        
+        .history-table th, .history-table td {
+            padding: 1.25rem 1rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .history-table th {
+            font-weight: 600;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .history-table tr {
+            transition: var(--transition);
+        }
+        
+        .history-table tbody tr:hover {
+            background: rgba(255, 255, 255, 0.02);
+        }
+    </style>
+</head>
+<body>
+    <!-- Kiểm tra Auth ở client-side -->
+    <script>checkAuthentication('USER');</script>
+
+    <div class="app-container">
+        <!-- Sidebar fragment -->
+        <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="page-header">
+                <div>
+                    <h1 class="page-title">Lịch sử ứng tuyển</h1>
+                    <p class="page-desc">Danh sách các vị trí công việc và CV bạn đã nộp tuyển dụng</p>
+                </div>
+            </div>
+
+            <div class="glass-card">
+                <div style="overflow-x: auto;">
+                    <table class="history-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 60px;">STT</th>
+                                <th>Vị trí ứng tuyển</th>
+                                <th>Tên file CV</th>
+                                <th>Dung lượng</th>
+                                <th>Ngày nộp</th>
+                                <th style="width: 180px;">Trạng thái</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyTableBody">
+                            <tr>
+                                <td colspan="6" style="text-align: center; color: var(--text-secondary); padding: 2rem;">
+                                    Đang tải lịch sử nộp hồ sơ...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div th:replace="~{fragments/footer :: footer}"></div>
+        </main>
+    </div>
+
+    <script>
+        const historyTableBody = document.getElementById('historyTableBody');
+
+        // Tải danh sách CV của user đăng nhập
+        async function loadMyCvs() {
+            try {
+                const response = await fetch('/api/cv/my-files', {
+                    headers: getAuthHeaders()
+                });
+                const result = await response.json();
+
+                if (response.ok && result.success) {
+                    historyTableBody.innerHTML = '';
+                    if (result.data.length === 0) {
+                        historyTableBody.innerHTML = `
+                            <tr>
+                                <td colspan="6" style="text-align: center; padding: 3rem; color: var(--text-secondary);">
+                                    <i class="fa-solid fa-folder-open" style="font-size: 3rem; margin-bottom: 1rem; display: block; color: var(--text-muted);"></i>
+                                    Bạn chưa nộp bất kỳ CV nào. 
+                                    <a href="/user/upload" class="btn btn-primary btn-sm" style="display: inline-flex; margin-left: 10px; align-items: center; gap: 5px;">
+                                        <i class="fa-solid fa-cloud-arrow-up"></i> Nộp ngay
+                                    </a>
+                                </td>
+                            </tr>
+                        `;
+                        return;
+                    }
+
+                    result.data.forEach((cv, index) => {
+                        const tr = document.createElement('tr');
+                        
+                        let statusColor = 'badge-pending';
+                        let statusLabel = 'Đang xử lý';
+                        if (cv.status === 'PROCESSED') {
+                            statusColor = 'badge-processed';
+                            statusLabel = 'Đã nhận hồ sơ';
+                        }
+                        if (cv.status === 'FAILED') {
+                            statusColor = 'badge-failed';
+                            statusLabel = 'Lỗi phân tích';
+                        }
+
+                        const date = new Date(cv.uploadedAt).toLocaleString('vi-VN');
+
+                        tr.innerHTML = `
+                            <td>${index + 1}</td>
+                            <td><strong style="color: #fff;">${cv.jobTitle || 'Vị trí đã xóa'}</strong></td>
+                            <td>
+                                <a href="/uploads/${cv.fileName}" target="_blank" style="color: var(--color-secondary); display: inline-flex; align-items: center; gap: 5px;">
+                                    <i class="fa-solid fa-file-pdf"></i> ${cv.originalName}
+                                </a>
+                            </td>
+                            <td>${(cv.fileSize / 1024).toFixed(1)} KB</td>
+                            <td>${date}</td>
+                            <td><span class="badge ${statusColor}">${statusLabel}</span></td>
+                        `;
+
+                        historyTableBody.appendChild(tr);
+                    });
+                } else {
+                    showToast('Lỗi tải danh sách CV: ' + result.message, 'error');
+                }
+            } catch (error) {
+                console.error(error);
+                showToast('Không kết nối được đến máy chủ backend!', 'error');
+            }
+        }
+
+        loadMyCvs();
+    </script>
+</body>
+</html>

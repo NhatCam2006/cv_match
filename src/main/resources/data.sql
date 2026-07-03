@@ -1,0 +1,57 @@
+-- ==============================================================
+-- data.sql - Seed Data (Dữ liệu khởi tạo)
+-- ==============================================================
+-- File này làm gì?
+-- → Chạy các câu SQL khi ứng dụng Spring Boot khởi động.
+-- → Dùng để tạo dữ liệu ban đầu (seed data) như tài khoản admin.
+--
+-- Khi nào file này chạy?
+-- → Spring Boot tự động tìm và chạy data.sql trong classpath
+--   (thư mục src/main/resources).
+-- → Chạy SAU KHI schema đã được tạo (sau Hibernate ddl-auto).
+--
+-- Điều kiện để chạy:
+-- → Trong application-dev.yml, cần cấu hình:
+--   spring.sql.init.mode: always  → chạy mỗi lần khởi động
+--                         embedded → chỉ chạy với embedded DB (H2)
+--                         never    → không chạy
+--
+-- ⚠️ LƯU Ý:
+-- → File này chạy MỖI LẦN khởi động ứng dụng (khi mode=always).
+-- → Phải dùng ON CONFLICT DO NOTHING để tránh lỗi duplicate.
+-- → Trong production, nên dùng Flyway hoặc Liquibase thay vì data.sql.
+-- ==============================================================
+
+-- ==============================================================
+-- TẠO TÀI KHOẢN ADMIN MẶC ĐỊNH
+-- ==============================================================
+-- Password: admin123
+-- BCrypt hash: $2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy
+--
+-- Giải thích BCrypt hash format:
+--   $2a$     → phiên bản thuật toán BCrypt
+--   10$      → cost factor (2^10 = 1024 rounds)
+--   N9qo8uLOickgx2ZMRZoMye → salt (22 ký tự)
+--   IjZAgcfl7p92ldGxad68LJZdL17lhWy → hash (31 ký tự)
+--
+-- ON CONFLICT (email) DO NOTHING:
+-- → Nếu email 'admin@cvmatch.com' đã tồn tại → KHÔNG làm gì.
+-- → Tránh lỗi duplicate key khi restart ứng dụng.
+-- → ⚠️ Yêu cầu: cột 'email' phải có UNIQUE constraint trong Entity.
+-- ==============================================================
+
+-- INSERT INTO users (email, password, full_name, role, created_at)
+-- VALUES (
+--     'admin@cvmatch.com',
+--     '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
+--     'System Admin',
+--     'ADMIN',
+--     NOW()
+-- )
+-- ON CONFLICT (email) DO UPDATE SET
+--     password = EXCLUDED.password,
+--     full_name = EXCLUDED.full_name,
+--     role = EXCLUDED.role;
+
+-- Câu lệnh dummy để tránh lỗi Spring Boot ném exception khi file SQL rỗng/chỉ có comment
+SELECT 1;

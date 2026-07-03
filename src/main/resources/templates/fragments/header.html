@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="header-css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CV Match - Hệ thống lọc CV thông minh</title>
+    <!-- CSS chung -->
+    <link rel="stylesheet" th:href="@{/css/common.css}">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- JS Quản lý Auth (Chạy đầu tiên để check auth trước khi render page) -->
+    <script th:src="@{/js/auth.js}"></script>
+</head>
+<body>
+    <!-- Header fragment cho trang public nếu cần -->
+    <header th:fragment="header-nav" class="public-header">
+        <div class="logo-container">
+            <div class="logo-icon">CV</div>
+            <div class="logo-text">CV Match</div>
+        </div>
+    </header>
+</body>
+</html>

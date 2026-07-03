@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/header :: header-css}"></th:block>
+    <title>Quản lý JD - CV Match</title>
+</head>
+<body>
+    <script>checkAuthentication('ADMIN');</script>
+
+    <div class="app-container">
+        <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+
+        <main class="main-content">
+            <div class="page-header">
+                <div>
+                    <h1 class="page-title">Quản Lý Job Description (JD)</h1>
+                    <p class="page-desc">Tạo mới, chỉnh sửa hoặc đóng các tin đăng tuyển dụng</p>
+                </div>
+                <a th:href="@{/admin/jobs/new}" class="btn btn-primary">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>Tạo JD mới</span>
+                </a>
+            </div>
+
+            <!-- Bảng hiển thị danh sách Jobs -->
+            <div class="glass-card">
+                <div class="table-container">
+                    <table class="custom-table" id="jobsTable">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Tiêu đề</th>
+                                <th>Người tạo</th>
+                                <th>Ngày tạo</th>
+                                <th>Trạng thái</th>
+                                <th style="text-align: center;">Hành động</th>
+                            </tr>
+                        </thead>
+                        <tbody id="jobsTableBody">
+                            <tr>
+                                <td colspan="6" style="text-align: center; color: var(--text-secondary);">Đang tải danh sách công việc...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Phân trang (Pagination controls) -->
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1.5rem;" id="paginationContainer">
+                    <div style="font-size: 0.9rem; color: var(--text-secondary);" id="pageIndicator">Hiển thị trang 1/1</div>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <button class="btn btn-secondary" id="btnPrevPage" style="padding: 0.4rem 0.8rem;" disabled>Trang trước</button>
+                        <button class="btn btn-secondary" id="btnNextPage" style="padding: 0.4rem 0.8rem;" disabled>Trang sau</button>
+                    </div>
+                </div>
+            </div>
+
+            <div th:replace="~{fragments/footer :: footer}"></div>
+        </main>
+    </div>
+
+    <script>
+        const jobsTableBody = document.getElementById('jobsTableBody');
+        const pageIndicator = document.getElementById('pageIndicator');
+        const btnPrevPage = document.getElementById('btnPrevPage');
+        const btnNextPage = document.getElementById('btnNextPage');
+
+        let currentPage = 0;
+        const pageSize = 10;
+        let totalPages = 1;
+
+        // 1. Tải danh sách Jobs từ API (phân trang)
+        async function loadJobs(page = 0) {
+            try {
+                const response = await fetch(`/api/jobs?page=${page}&size=${pageSize}`, {
+                    headers: getAuthHeaders()
+                });
+                const result = await response.json();
+
+                if (response.ok && result.success) {
+                    const data = result.data; // Đây là 1 Page object từ Spring Boot
+                    
+                    currentPage = data.number;
+                    totalPages = data.totalPages;
+
+                    renderJobsTable(data.content);
+                    updatePaginationUI();
+                } else {
+                    showToast('Lỗi tải danh sách JD: ' + result.message, 'error');
+                }
+            } catch (error) {
+                console.error(error);
+                showToast('Lỗi kết nối backend để lấy danh sách JD!', 'error');
+            }
+        }
+
+        function renderJobsTable(jobs) {
+            jobsTableBody.innerHTML = '';
+            
+            if (jobs.length === 0) {
+                jobsTableBody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-secondary);">Chưa có công việc nào được tạo.</td></tr>';
+                return;
+            }
+
+            jobs.forEach(job => {
+                const row = document.createElement('tr');
+                
+                let badgeClass = job.status === 'ACTIVE' ? 'badge-active' : 'badge-closed';
+                const createdDate = new Date(job.createdAt).toLocaleDateString('vi-VN');
+
+                row.innerHTML = `
+                    <td>${job.id}</td>
+                    <td>
+                        <strong style="color: #fff;">${job.title}</strong>
+                    </td>
+                    <td>${job.createdByName || 'Admin'}</td>
+                    <td>${createdDate}</td>
+                    <td><span class="badge ${badgeClass}">${job.status}</span></td>
+                    <td>
+                        <div style="display: flex; gap: 0.5rem; justify-content: center;">
+                            <!-- Đóng/Mở Status -->
+                            <button onclick="toggleStatus(${job.id})" class="btn btn-secondary" style="padding: 0.4rem 0.6rem; font-size: 0.85rem;" title="Đổi trạng thái">
+                                <i class="fa-solid ${job.status === 'ACTIVE' ? 'fa-ban' : 'fa-check'}"></i>
+                            </button>
+                            <!-- Chỉnh sửa -->
+                            <button onclick="editJob(${job.id})" class="btn btn-secondary" style="padding: 0.4rem 0.6rem; font-size: 0.85rem; color: var(--color-secondary);" title="Sửa">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                            </button>
+                            <!-- Xóa -->
+                            <button onclick="deleteJob(${job.id})" class="btn btn-secondary" style="padding: 0.4rem 0.6rem; font-size: 0.85rem; color: var(--color-danger);" title="Xóa">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                jobsTableBody.appendChild(row);
+            });
+        }
+
+        function updatePaginationUI() {
+            pageIndicator.innerText = `Hiển thị trang ${currentPage + 1}/${totalPages || 1}`;
+            btnPrevPage.disabled = currentPage === 0;
+            btnNextPage.disabled = currentPage >= totalPages - 1 || totalPages === 0;
+        }
+
+        btnPrevPage.addEventListener('click', () => {
+            if (currentPage > 0) loadJobs(currentPage - 1);
+        });
+
+        btnNextPage.addEventListener('click', () => {
+            if (currentPage < totalPages - 1) loadJobs(currentPage + 1);
+        });
+
+        // 2. Chức năng đổi trạng thái ACTIVE / CLOSED
+        async function toggleStatus(jobId) {
+            try {
+                const response = await fetch(`/api/jobs/${jobId}/status`, {
+                    method: 'PATCH',
+                    headers: getAuthHeaders()
+                });
+                const result = await response.json();
+
+                if (response.ok && result.success) {
+                    showToast('Đã đổi trạng thái tin tuyển dụng!', 'success');
+                    loadJobs(currentPage);
+                } else {
+                    showToast(result.message || 'Lỗi đổi trạng thái!', 'error');
+                }
+            } catch (error) {
+                console.error(error);
+                showToast('Lỗi kết nối máy chủ!', 'error');
+            }
+        }
+
+        // 3. Chức năng Xóa Job
+        async function deleteJob(jobId) {
+            if (!confirm('Bạn có chắc chắn muốn xóa tin tuyển dụng này? Các kết quả CV liên quan cũng có thể bị ảnh hưởng.')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/jobs/${jobId}`, {
+                    method: 'DELETE',
+                    headers: getAuthHeaders()
+                });
+                const result = await response.json();
+
+                if (response.ok && result.success) {
+                    showToast('Đã xóa tin tuyển dụng thành công!', 'success');
+                    loadJobs(currentPage);
+                } else {
+                    showToast(result.message || 'Lỗi xóa tin!', 'error');
+                }
+            } catch (error) {
+                console.error(error);
+                showToast('Lỗi hệ thống khi xóa tin!', 'error');
+            }
+        }
+
+        // 4. Chuyển sang trang sửa (Form share chung)
+        function editJob(jobId) {
+            window.location.href = `/admin/jobs/new?id=${jobId}`;
+        }
+
+        loadJobs();
+    </script>
+</body>
+</html>

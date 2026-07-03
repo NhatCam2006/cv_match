@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/header :: header-css}"></th:block>
+    <!-- Thêm thư viện Chart.js vẽ biểu đồ -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <title>Admin Dashboard - CV Match</title>
+</head>
+<body>
+    <script>checkAuthentication('ADMIN');</script>
+
+    <div class="app-container">
+        <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+
+        <main class="main-content">
+            <div class="page-header">
+                <div>
+                    <h1 class="page-title">Dashboard Thống Kê</h1>
+                    <p class="page-desc">Tổng quan về tình hình tuyển dụng và chất lượng hồ sơ ứng viên</p>
+                </div>
+            </div>
+
+            <!-- Các chỉ số thống kê (Stats Grid) -->
+            <div class="stats-grid">
+                <!-- Tổng CV -->
+                <div class="stat-card">
+                    <div class="stat-icon" style="background: rgba(99, 102, 241, 0.1); color: var(--color-primary);">
+                        <i class="fa-solid fa-file-invoice"></i>
+                    </div>
+                    <div class="stat-info">
+                        <div class="stat-value" id="statTotalCvs">0</div>
+                        <div class="stat-label">Tổng số CV đã nhận</div>
+                    </div>
+                </div>
+
+                <!-- Đang tuyển -->
+                <div class="stat-card">
+                    <div class="stat-icon" style="background: rgba(6, 182, 212, 0.1); color: var(--color-secondary);">
+                        <i class="fa-solid fa-briefcase"></i>
+                    </div>
+                    <div class="stat-info">
+                        <div class="stat-value" id="statTotalJobs">0</div>
+                        <div class="stat-label">Vị trí đang tuyển</div>
+                    </div>
+                </div>
+
+                <!-- Điểm trung bình -->
+                <div class="stat-card">
+                    <div class="stat-icon" style="background: rgba(16, 185, 129, 0.1); color: var(--color-success);">
+                        <i class="fa-solid fa-graduation-cap"></i>
+                    </div>
+                    <div class="stat-info">
+                        <div class="stat-value" id="statAvgScore">0%</div>
+                        <div class="stat-label">Điểm trùng khớp TB</div>
+                    </div>
+                </div>
+
+                <!-- Đang xử lý / Pending -->
+                <div class="stat-card">
+                    <div class="stat-icon" style="background: rgba(245, 158, 11, 0.1); color: var(--color-warning);">
+                        <i class="fa-solid fa-hourglass-half"></i>
+                    </div>
+                    <div class="stat-info">
+                        <div class="stat-value" id="statPendingCvs">0</div>
+                        <div class="stat-label">CV chờ phân tích</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Layout Dashboard Main -->
+            <div style="display: grid; grid-template-columns: 1fr; gap: 2rem; margin-bottom: 2rem;">
+                <div class="glass-card">
+                    <h3 style="margin-bottom: 1.5rem; color: #fff;"><i class="fa-solid fa-chart-simple" style="margin-right: 0.5rem; color: var(--color-primary);"></i> Tỷ lệ trạng thái xử lý CV</h3>
+                    <div style="max-height: 250px; display: flex; justify-content: center;">
+                        <canvas id="cvStatusChart" style="max-width: 250px; max-height: 250px;"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Gợi ý hành động nhanh -->
+            <div class="glass-card">
+                <h3 style="margin-bottom: 1rem; color: #fff;">Thao tác nhanh</h3>
+                <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                    <a th:href="@{/admin/jobs/new}" class="btn btn-primary">
+                        <i class="fa-solid fa-plus"></i> Tạo mới tin tuyển dụng (JD)
+                    </a>
+                    <a th:href="@{/admin/jobs}" class="btn btn-secondary">
+                        <i class="fa-solid fa-briefcase"></i> Danh sách việc làm
+                    </a>
+                    <a th:href="@{/admin/candidates}" class="btn btn-secondary">
+                        <i class="fa-solid fa-user-tie"></i> Đánh giá ứng viên
+                    </a>
+                </div>
+            </div>
+
+            <div th:replace="~{fragments/footer :: footer}"></div>
+        </main>
+    </div>
+
+    <script>
+        let statusChart = null;
+
+        // Tải dữ liệu thống kê từ API Admin
+        async function loadDashboardData() {
+            try {
+                const response = await fetch('/api/admin/stats', {
+                    headers: getAuthHeaders()
+                });
+                
+                const result = await response.json();
+
+                if (response.ok && result.success) {
+                    const stats = result.data;
+
+                    // Ghi đè chỉ số UI
+                    document.getElementById('statTotalCvs').innerText = stats.totalCvs;
+                    document.getElementById('statTotalJobs').innerText = stats.totalJobs;
+                    document.getElementById('statAvgScore').innerText = stats.averageScore.toFixed(1) + '%';
+                    document.getElementById('statPendingCvs').innerText = stats.pendingCvs;
+
+                    // Vẽ biểu đồ tròn trạng thái CV
+                    const successCount = stats.processedCvs;
+                    const pendingCount = stats.pendingCvs;
+                    const failedCount = stats.totalCvs - successCount - pendingCount; // Lỗi
+
+                    drawChart(successCount, pendingCount, failedCount >= 0 ? failedCount : 0);
+
+                } else {
+                    showToast('Lỗi tải thống kê: ' + result.message, 'error');
+                }
+            } catch (error) {
+                console.error(error);
+                showToast('Lỗi kết nối máy chủ để lấy thống kê!', 'error');
+            }
+        }
+
+        function drawChart(processed, pending, failed) {
+            const ctx = document.getElementById('cvStatusChart').getContext('2d');
+            
+            if (statusChart) statusChart.destroy(); // Hủy biểu đồ cũ nếu có
+
+            statusChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Đã phân tích', 'Chờ xử lý', 'Lỗi phân tích'],
+                    datasets: [{
+                        data: [processed, pending, failed],
+                        backgroundColor: [
+                            '#10b981', // Emerald success
+                            '#f59e0b', // Amber warning
+                            '#ef4444'  // Rose danger
+                        ],
+                        borderWidth: 1,
+                        borderColor: '#13192e'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                color: '#94a3b8',
+                                font: {
+                                    family: 'Outfit'
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        loadDashboardData();
+    </script>
+</body>
+</html>

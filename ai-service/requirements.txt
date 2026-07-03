@@ -1,0 +1,11 @@
+fastapi==0.111.0
+uvicorn==0.30.1
+pydantic==2.7.2
+python-dotenv==1.0.1
+langchain==0.2.1
+langchain-core==0.2.3
+langchain-groq==0.1.4
+langgraph==0.0.60
+pypdf==4.2.0
+pdfplumber==0.11.0
+requests==2.32.3

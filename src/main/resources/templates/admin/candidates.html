@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/header :: header-css}"></th:block>
+    <title>Đánh giá ứng viên - CV Match</title>
+    <style>
+        .split-layout {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 2rem;
+        }
+
+        @media(min-width: 992px) {
+            .split-layout {
+                grid-template-columns: 1.2fr 0.8fr;
+            }
+        }
+
+        .candidate-row {
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .candidate-row:hover, .candidate-row.active {
+            background-color: rgba(99, 102, 241, 0.05) !important;
+        }
+
+        .candidate-row.active {
+            border-left: 4px solid var(--color-primary);
+        }
+
+        /* Progress bar */
+        .progress-bar-container {
+            width: 100%;
+            background: rgba(255,255,255,0.05);
+            border-radius: 9999px;
+            height: 8px;
+            overflow: hidden;
+            margin-top: 0.25rem;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            border-radius: 9999px;
+            transition: width 0.5s ease-in-out;
+        }
+
+        .modal-report-section {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            padding: 1.25rem;
+            margin-bottom: 1.25rem;
+        }
+
+        .modal-report-title {
+            font-size: 0.95rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+    </style>
+</head>
+<body>
+    <script>checkAuthentication('ADMIN');</script>
+
+    <div class="app-container">
+        <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+
+        <main class="main-content">
+            <div class="page-header">
+                <div>
+                    <h1 class="page-title">Đánh Giá Hồ Sơ Ứng Viên</h1>
+                    <p class="page-desc">Lọc ứng viên phù hợp dựa trên thuật toán so khớp AI của LangGraph</p>
+                </div>
+            </div>
+
+            <!-- Bộ lọc Job -->
+            <div class="glass-card" style="margin-bottom: 2rem;">
+                <div class="form-group" style="margin-bottom: 0; max-width: 400px;">
+                    <label for="jobFilterSelect" class="form-label">Chọn Vị Trí Cần Xem Ứng Viên</label>
+                    <select id="jobFilterSelect" class="form-control">
+                        <option value="">-- Đang tải danh sách công việc... --</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Bố cục 2 cột (Bảng ứng viên + Panel phân tích chi tiết) -->
+            <div class="split-layout">
+                
+                <!-- CỘT 1: BẢNG DANH SÁCH ỨNG VIÊN -->
+                <div class="glass-card">
+                    <h3 style="margin-bottom: 1.5rem; color: #fff;">Danh sách ứng viên nộp hồ sơ</h3>
+                    <div class="table-container">
+                        <table class="custom-table">
+                            <thead>
+                                <tr>
+                                    <th>Ứng viên</th>
+                                    <th>CV File</th>
+                                    <th style="width: 180px;">Điểm so khớp</th>
+                                    <th>Ngày nộp</th>
+                                </tr>
+                            </thead>
+                            <tbody id="candidatesTableBody">
+                                <tr>
+                                    <td colspan="4" style="text-align: center; color: var(--text-secondary);">Vui lòng chọn vị trí tuyển dụng để xem danh sách ứng viên</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- CỘT 2: PANEL CHI TIẾT ĐÁNH GIÁ AI -->
+                <div>
+                    <!-- Card hiển thị khi chưa chọn ứng viên -->
+                    <div class="glass-card" id="emptyAnalysisPanel" style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 400px; text-align: center;">
+                        <i class="fa-solid fa-wand-magic-sparkles" style="font-size: 3rem; color: var(--text-muted); margin-bottom: 1rem;"></i>
+                        <h4 style="color: var(--text-secondary);">Chọn 1 ứng viên từ bảng bên trái để xem kết quả phân tích AI chi tiết</h4>
+                    </div>
+
+                    <!-- Card chi tiết -->
+                    <div class="glass-card" id="analysisPanel" style="display: none; height: 100%; max-height: 700px; overflow-y: auto;">
+                        <div style="border-bottom: 1px solid var(--border-color); padding-bottom: 1rem; margin-bottom: 1.5rem;">
+                            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                                <h3 id="panelCandidateName" style="color: #fff;">Nguyễn Văn A</h3>
+                                <div style="text-align: right;">
+                                    <span id="panelMatchScore" style="font-size: 1.75rem; font-weight: 700; color: var(--color-success);">92%</span>
+                                </div>
+                            </div>
+                            <p style="color: var(--text-secondary); font-size: 0.9rem; margin-top: 0.25rem;">
+                                CV File: <a href="#" id="panelCvLink" target="_blank" style="color: var(--color-secondary); word-break: break-all;">cv_filename.pdf</a>
+                            </p>
+                        </div>
+
+                        <!-- Báo cáo chi tiết -->
+                        <div class="modal-report-section">
+                            <div class="modal-report-title" style="color: var(--color-secondary);">
+                                <i class="fa-solid fa-brain"></i>
+                                <span>Phân tích tổng quan từ AI</span>
+                            </div>
+                            <p id="panelAnalysisText" style="font-size: 0.9rem; line-height: 1.6; color: var(--text-primary);"></p>
+                        </div>
+
+                        <!-- Điểm mạnh -->
+                        <div class="modal-report-section">
+                            <div class="modal-report-title" style="color: var(--color-success);">
+                                <i class="fa-solid fa-circle-check"></i>
+                                <span>Điểm mạnh / Kỹ năng khớp</span>
+                            </div>
+                            <ul id="panelStrengthsList" style="padding-left: 1.25rem; font-size: 0.85rem; line-height: 1.6; color: var(--text-secondary);"></ul>
+                        </div>
+
+                        <!-- Điểm yếu -->
+                        <div class="modal-report-section">
+                            <div class="modal-report-title" style="color: var(--color-warning);">
+                                <i class="fa-solid fa-triangle-exclamation"></i>
+                                <span>Điểm yếu / Thiếu sót cần lưu ý</span>
+                            </div>
+                            <ul id="panelWeaknessesList" style="padding-left: 1.25rem; font-size: 0.85rem; line-height: 1.6; color: var(--text-secondary);"></ul>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <div th:replace="~{fragments/footer :: footer}"></div>
+        </main>
+    </div>
+
+    <script>
+        const jobFilterSelect = document.getElementById('jobFilterSelect');
+        const candidatesTableBody = document.getElementById('candidatesTableBody');
+        
+        const emptyAnalysisPanel = document.getElementById('emptyAnalysisPanel');
+        const analysisPanel = document.getElementById('analysisPanel');
+        
+        const panelCandidateName = document.getElementById('panelCandidateName');
+        const panelMatchScore = document.getElementById('panelMatchScore');
+        const panelCvLink = document.getElementById('panelCvLink');
+        const panelAnalysisText = document.getElementById('panelAnalysisText');
+        const panelStrengthsList = document.getElementById('panelStrengthsList');
+        const panelWeaknessesList = document.getElementById('panelWeaknessesList');
+
+        let matchResultsList = []; // Lưu trữ cache danh sách kết quả để hiển thị nhanh
+
+        // 1. Tải danh sách các Job để điền vào bộ lọc
+        async function loadJobsFilter() {
+            try {
+                const response = await fetch('/api/jobs', { // Load hết cả active và closed
+                    headers: getAuthHeaders()
+                });
+                const result = await response.json();
+
+                if (response.ok && result.success) {
+                    jobFilterSelect.innerHTML = '<option value="">-- Chọn một vị trí công việc --</option>';
+                    result.data.content.forEach(job => {
+                        const option = document.createElement('option');
+                        option.value = job.id;
+                        option.innerText = `${job.title} (${job.status === 'ACTIVE' ? 'Đang tuyển' : 'Đã đóng'})`;
+                        jobFilterSelect.appendChild(option);
+                    });
+
+                    // Tự chọn Job đầu tiên nếu có query param jobId
+                    const urlParams = new URLSearchParams(window.location.search);
+                    const selectedJobId = urlParams.get('jobId');
+                    if (selectedJobId) {
+                        jobFilterSelect.value = selectedJobId;
+                        loadCandidates(selectedJobId);
+                    }
+                } else {
+                    showToast('Lỗi tải danh sách JD: ' + result.message, 'error');
+                }
+            } catch (error) {
+                console.error(error);
+                showToast('Lỗi tải danh sách bộ lọc!', 'error');
+            }
+        }
+
+        loadJobsFilter();
+
+        // Lắng nghe sự thay đổi của bộ lọc Job
+        jobFilterSelect.addEventListener('change', (e) => {
+            const jobId = e.target.value;
+            // Ẩn panel chi tiết khi chuyển Job
+            analysisPanel.style.display = 'none';
+            emptyAnalysisPanel.style.display = 'flex';
+            
+            if (jobId) {
+                loadCandidates(jobId);
+            } else {
+                candidatesTableBody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: var(--text-secondary);">Vui lòng chọn vị trí tuyển dụng để xem danh sách ứng viên</td></tr>';
+            }
+        });
+
+        // 2. Tải danh sách ứng viên đã nộp CV cho Job đã chọn
+        async function loadCandidates(jobId) {
+            candidatesTableBody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: var(--text-secondary);">Đang tải danh sách hồ sơ...</td></tr>';
+
+            try {
+                // Endpoint lấy candidates theo jobId: /api/admin/candidates?jobId=1
+                const response = await fetch(`/api/admin/candidates?jobId=${jobId}&page=0&size=100`, {
+                    headers: getAuthHeaders()
+                });
+                const result = await response.json();
+
+                if (response.ok && result.success) {
+                    matchResultsList = result.data.content; // Lưu cache
+                    renderCandidatesTable(matchResultsList);
+                } else {
+                    showToast('Lỗi tải danh sách ứng viên: ' + result.message, 'error');
+                }
+            } catch (error) {
+                console.error(error);
+                showToast('Lỗi hệ thống khi tải danh sách ứng viên!', 'error');
+            }
+        }
+
+        function renderCandidatesTable(results) {
+            candidatesTableBody.innerHTML = '';
+
+            if (results.length === 0) {
+                candidatesTableBody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: var(--text-secondary);">Chưa có ứng viên nào nộp CV cho vị trí này.</td></tr>';
+                return;
+            }
+
+            results.forEach(match => {
+                const tr = document.createElement('tr');
+                tr.className = 'candidate-row';
+                tr.dataset.matchId = match.id;
+
+                const date = new Date(match.createdAt).toLocaleDateString('vi-VN');
+                const score = match.score;
+
+                // Xác định màu sắc thanh progress bar theo điểm
+                let barColor = 'var(--color-primary)';
+                if (score >= 80) barColor = 'var(--color-success)';
+                else if (score >= 50) barColor = 'var(--color-warning)';
+                else barColor = 'var(--color-danger)';
+
+                tr.innerHTML = `
+                    <td>
+                        <strong style="color: #fff;">${match.candidateName || 'Ẩn danh'}</strong>
+                    </td>
+                    <td style="font-size: 0.85rem; color: var(--text-secondary); max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                        ${match.cvFileName || 'cv_file.pdf'}
+                    </td>
+                    <td>
+                        <div style="display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 600;">
+                            <span>Điểm: ${score.toFixed(0)}%</span>
+                        </div>
+                        <div class="progress-bar-container">
+                            <div class="progress-bar-fill" style="width: ${score}%; background-color: ${barColor};"></div>
+                        </div>
+                    </td>
+                    <td>${date}</td>
+                `;
+
+                // Sự kiện khi click chọn ứng viên -> Show panel chi tiết
+                tr.addEventListener('click', () => {
+                    document.querySelectorAll('.candidate-row').forEach(el => el.classList.remove('active'));
+                    tr.classList.add('active');
+                    showCandidateAnalysis(match);
+                });
+
+                candidatesTableBody.appendChild(tr);
+            });
+        }
+
+        // 3. Hiển thị Panel phân tích chi tiết của ứng viên
+        function showCandidateAnalysis(match) {
+            emptyAnalysisPanel.style.display = 'none';
+            analysisPanel.style.display = 'block';
+
+            panelCandidateName.innerText = match.candidateName || 'Ẩn danh';
+            panelMatchScore.innerText = match.score.toFixed(0) + '%';
+            
+            // Link tải CV dùng file_name thực tế trên server
+            panelCvLink.href = `/uploads/${match.cvFileName}`;
+            panelCvLink.innerText = match.cvFileName;
+
+            // Đổi màu điểm số ở Panel
+            const score = match.score;
+            if (score >= 80) panelMatchScore.style.color = 'var(--color-success)';
+            else if (score >= 50) panelMatchScore.style.color = 'var(--color-warning)';
+            else panelMatchScore.style.color = 'var(--color-danger)';
+
+            panelAnalysisText.innerText = match.analysis || 'Không có phân tích từ AI.';
+
+            // Render Điểm mạnh
+            panelStrengthsList.innerHTML = '';
+            if (match.strengths) {
+                const strengths = match.strengths.split('\n');
+                strengths.forEach(str => {
+                    if (str.trim()) {
+                        const li = document.createElement('li');
+                        li.innerText = str.replace(/^[-\*\d\.\s]+/g, '').trim();
+                        panelStrengthsList.appendChild(li);
+                    }
+                });
+            } else {
+                panelStrengthsList.innerHTML = '<li>Không có ghi nhận đặc biệt.</li>';
+            }
+
+            // Render Điểm yếu
+            panelWeaknessesList.innerHTML = '';
+            if (match.weaknesses) {
+                const weaknesses = match.weaknesses.split('\n');
+                weaknesses.forEach(wk => {
+                    if (wk.trim()) {
+                        const li = document.createElement('li');
+                        li.innerText = wk.replace(/^[-\*\d\.\s]+/g, '').trim();
+                        panelWeaknessesList.appendChild(li);
+                    }
+                });
+            } else {
+                panelWeaknessesList.innerHTML = '<li>Không phát hiện điểm yếu đáng kể.</li>';
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+# ==============================================================
+# application.yml - Cấu hình chính của ứng dụng
+# ==============================================================
+# Spring Boot đọc file này khi khởi động.
+# Dùng YAML thay vì .properties vì dễ đọc hơn (cấu trúc cây).
+#
+# Thứ tự ưu tiên config (từ cao → thấp):
+#   1. Command line arguments (--server.port=9090)
+#   2. application-{profile}.yml (ví dụ: application-dev.yml)
+#   3. application.yml (file này)
+# ==============================================================
+
+server:
+  port: 8080
+
+spring:
+  profiles:
+    active: dev
+
+  # ============================================================
+  # DATABASE - Kết nối PostgreSQL
+  # ============================================================
+  # Spring Boot tự tạo DataSource + Connection Pool (HikariCP)
+  # từ thông tin bên dưới.
+  datasource:
+    url: jdbc:postgresql://localhost:5432/cv_match
+    username: postgres
+    password: 123
+    driver-class-name: org.postgresql.Driver
+
+  # ============================================================
+  # JPA / HIBERNATE - ORM Framework
+  # ============================================================
+  # JPA = Java Persistence API (chuẩn giao tiếp DB trong Java)
+  # Hibernate = implementation phổ biến nhất của JPA
+  #
+  # ddl-auto options:
+  #   none     → không làm gì (production)
+  #   validate → chỉ kiểm tra schema khớp Entity (production - nên dùng)
+  #   update   → tự cập nhật schema từ Entity (dev only!)
+  #   create   → xóa rồi tạo lại schema mỗi lần chạy
+  #   create-drop → như create, nhưng xóa khi shutdown
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    defer-datasource-initialization: true
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+  # ============================================================
+  # THYMELEAF - Template Engine
+  # ============================================================
+  thymeleaf:
+    cache: true
+    prefix: classpath:/templates/
+    suffix: .html
+
+  # ============================================================
+  # FILE UPLOAD - Cấu hình upload file
+  # ============================================================
+  # MultipartFile sẽ bị giới hạn bởi các config bên dưới.
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 5MB
+      max-request-size: 5MB
+
+# ==============================================================
+# APP CONFIG - Cấu hình riêng của ứng dụng
+# ==============================================================
+# Đây là custom properties, không phải Spring Boot mặc định.
+# Sẽ được đọc qua @Value hoặc @ConfigurationProperties.
+app:
+  jwt:
+    # Secret key dùng để ký JWT token (PHẢI đủ dài, >= 256 bits)
+    secret: cv-match-secret-key-must-be-at-least-256-bits-long-for-security-purposes-2024
+    # Thời gian token hết hạn: 24 giờ = 86400000 ms
+    expiration: 86400000
+
+  upload:
+    # Thư mục lưu file CV upload
+    dir: ./uploads/cv
+
+# ==============================================================
+# AI SERVICE - URL của Python FastAPI service
+# ==============================================================
+ai-service:
+  url: http://localhost:8000

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+    <div th:fragment="sidebar" class="sidebar">
+        <div class="logo-container">
+            <div class="logo-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
+            <div class="logo-text">CV Match</div>
+        </div>
+
+        <ul class="nav-links" id="sidebarLinks">
+            <!-- ADMIN LINKS (Ẩn mặc định, JS hiển thị nếu role là ADMIN) -->
+            <li class="nav-item admin-link" id="navDashboard" style="display: none;">
+                <a th:href="@{/admin/dashboard}">
+                    <i class="fa-solid fa-chart-pie"></i>
+                    <span>Dashboard</span>
+                </a>
+            </li>
+            <li class="nav-item admin-link" id="navJobs" style="display: none;">
+                <a th:href="@{/admin/jobs}">
+                    <i class="fa-solid fa-briefcase"></i>
+                    <span>Quản lý JD</span>
+                </a>
+            </li>
+
+            <!-- USER LINKS (Ẩn mặc định, JS hiển thị nếu role là USER) -->
+            <li class="nav-item user-link" id="navUpload" style="display: none;">
+                <a th:href="@{/user/upload}">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                    <span>Nộp CV</span>
+                </a>
+            </li>
+            <li class="nav-item user-link" id="navResults" style="display: none;">
+                <a th:href="@{/user/results}">
+                    <i class="fa-solid fa-clock-rotate-left"></i>
+                    <span>Lịch sử ứng tuyển</span>
+                </a>
+            </li>
+
+        </ul>
+
+        <div class="sidebar-footer">
+            <!-- User Information Box -->
+            <div class="user-info-box">
+                <div class="user-name" id="userNameDisplay">Loading...</div>
+                <div class="user-role" id="userRoleDisplay">USER</div>
+            </div>
+
+            <!-- Logout Button -->
+            <button onclick="logout()" class="btn btn-secondary" style="width: 100%; display: flex; gap: 0.5rem; justify-content: center;">
+                <i class="fa-solid fa-right-from-bracket"></i>
+                <span>Đăng xuất</span>
+            </button>
+        </div>
+
+        <!-- Inline script để phân loại sidebar link dựa trên client role trong localStorage -->
+        <script>
+            document.addEventListener('DOMContentLoaded', () => {
+                const role = localStorage.getItem('user_role');
+                
+                if (role === 'ADMIN') {
+                    // Hiện các link của Admin
+                    document.querySelectorAll('.admin-link').forEach(el => el.style.display = 'block');
+                } else if (role === 'USER') {
+                    // Hiện các link của User
+                    document.querySelectorAll('.user-link').forEach(el => el.style.display = 'block');
+                }
+
+                // Đánh dấu link active dựa trên URL hiện tại
+                const currentPath = window.location.pathname;
+                document.querySelectorAll('#sidebarLinks a').forEach(a => {
+                    const href = a.getAttribute('href');
+                    if (currentPath === href || currentPath.startsWith(href + '/')) {
+                        a.parentElement.classList.add('active');
+                    }
+                });
+            });
+        </script>
+    </div>
+</body>
+</html>

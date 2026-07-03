@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!--
+        Parent POM: kế thừa cấu hình từ Spring Boot.
+        Spring Boot parent quản lý version cho tất cả dependencies
+        → bạn không cần khai báo version cho spring-boot-starter-* nữa.
+    -->
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.2.5</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.cvmatch</groupId>
+    <artifactId>cv-match</artifactId>
+    <version>1.0.0</version>
+    <name>CV Match</name>
+    <description>Hệ thống lọc CV thông minh với AI - Spring Boot Learning Project</description>
+
+    <properties>
+        <java.version>17</java.version>
+        <jjwt.version>0.12.5</jjwt.version>
+    </properties>
+
+    <dependencies>
+
+        <!--
+            ==========================================
+            SPRING BOOT STARTERS
+            ==========================================
+            Starter = bộ dependencies được đóng gói sẵn.
+            Thay vì thêm 10 thư viện riêng lẻ, chỉ cần 1 starter.
+        -->
+
+        <!-- Web: Spring MVC, Embedded Tomcat, JSON (Jackson) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+
+        <!-- JPA: Hibernate ORM + Spring Data JPA (thao tác DB không cần viết SQL) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+
+        <!-- Security: Spring Security (authentication + authorization) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+
+        <!-- Thymeleaf: Template engine (render HTML phía server) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-thymeleaf</artifactId>
+        </dependency>
+
+        <!-- Validation: @Valid, @NotBlank, @Email, @Size... (validate input) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+
+        <!-- Thymeleaf + Spring Security integration (hiện/ẩn UI theo role) -->
+        <dependency>
+            <groupId>org.thymeleaf.extras</groupId>
+            <artifactId>thymeleaf-extras-springsecurity6</artifactId>
+        </dependency>
+
+        <!--
+            ==========================================
+            DATABASE
+            ==========================================
+        -->
+
+        <!-- PostgreSQL JDBC Driver - scope runtime vì chỉ cần khi chạy, không cần khi compile -->
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!--
+            ==========================================
+            UTILITIES
+            ==========================================
+        -->
+
+        <!--
+            Lombok: tự sinh getter, setter, constructor, builder, toString...
+            → Giảm boilerplate code đáng kể.
+            optional=true: không truyền dependency cho project khác phụ thuộc vào project này.
+        -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <!--
+            ==========================================
+            JWT (JSON Web Token)
+            ==========================================
+            3 thư viện JJWT:
+            - jjwt-api: interface (compile time)
+            - jjwt-impl: implementation (runtime)
+            - jjwt-jackson: serialize/deserialize JWT bằng Jackson (runtime)
+        -->
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-api</artifactId>
+            <version>${jjwt.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-impl</artifactId>
+            <version>${jjwt.version}</version>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-jackson</artifactId>
+            <version>${jjwt.version}</version>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!--
+            ==========================================
+            TESTING
+            ==========================================
+            scope=test: chỉ dùng khi chạy test, không đóng gói vào .jar
+        -->
+
+        <!-- Spring Boot Test: JUnit 5 + Mockito + MockMvc + TestRestTemplate -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- Spring Security Test: test authentication, @WithMockUser -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!--
+                Spring Boot Maven Plugin:
+                - Đóng gói thành executable JAR (java -jar app.jar)
+                - Hỗ trợ ./mvnw spring-boot:run (chạy ứng dụng)
+                - Exclude Lombok vì nó chỉ cần khi compile
+            -->
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <excludes>
+                        <exclude>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                        </exclude>
+                    </excludes>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>
